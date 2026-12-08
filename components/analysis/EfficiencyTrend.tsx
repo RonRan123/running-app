@@ -11,13 +11,20 @@ import {
 } from 'recharts'
 import { format } from 'date-fns'
 import { efficiencyFactor, type AnalysisActivity } from '@/lib/analysis'
+import { MIN_RUNS_FOR_SLOPE, rollingMedian, theilSen } from '@/lib/trend'
 import ChartCard, { ChartEmpty } from './ChartCard'
+import { TrendToggles, useTrendLayers } from './TrendLayers'
+
+const COLOR = '#3b82f6'
+const STRONG = '#1e40af'
 
 interface Point {
   ts: number
   name: string
   ef: number
   hr: number
+  trend?: number
+  rolling?: number
 }
 
 export default function EfficiencyTrend({ activities }: { activities: AnalysisActivity[] }) {
@@ -31,6 +38,27 @@ export default function EfficiencyTrend({ activities }: { activities: AnalysisAc
     .filter((p): p is Point => p !== null)
     .sort((a, b) => a.ts - b.ts)
 
+  const { layers, toggle } = useTrendLayers('aerobic-efficiency')
+  const fit = theilSen(points.map(p => p.ts), points.map(p => p.ef))
+  const rolling = rollingMedian(points.map(p => p.ef))
+  const data: Point[] = points.map((p, i) => ({ ...p, trend: fit?.at(p.ts), rolling: rolling[i] }))
+
+  const perMonth = fit ? fit.slopePerDay * 30 : 0
+  const pctPerMonth = fit && points.length ? (perMonth / fit.at(points[0].ts)) * 100 : 0
+  const summary =
+    fit && points.length >= MIN_RUNS_FOR_SLOPE ? (
+      <>
+        Trend:{' '}
+        <span className={perMonth > 0 ? 'text-emerald-600 font-medium' : perMonth < 0 ? 'text-rose-600 font-medium' : 'font-medium'}>
+          {perMonth >= 0 ? '+' : '−'}
+          {Math.abs(perMonth).toFixed(3)} per month ({pctPerMonth >= 0 ? '+' : '−'}
+          {Math.abs(pctPerMonth).toFixed(1)}%)
+        </span>{' '}
+        · {points.length} runs
+      </>
+    ) : undefined
+  const fadeDots = layers.trend || layers.rolling
+
   return (
     <ChartCard
       title="Aerobic Efficiency"
@@ -40,8 +68,10 @@ export default function EfficiencyTrend({ activities }: { activities: AnalysisAc
       {points.length < 3 ? (
         <ChartEmpty message="Need at least 3 runs with heart rate data in this date range to show a trend." />
       ) : (
+        <>
+        <TrendToggles layers={layers} onToggle={toggle} color={COLOR} strong={STRONG} summary={summary} />
         <ResponsiveContainer width="100%" height={256}>
-          <LineChart data={points} margin={{ top: 8, right: 8, bottom: 4, left: -16 }}>
+          <LineChart data={data} margin={{ top: 8, right: 8, bottom: 4, left: -16 }}>
             <CartesianGrid stroke="#f4f4f5" />
             <XAxis
               dataKey="ts"
@@ -78,13 +108,36 @@ export default function EfficiencyTrend({ activities }: { activities: AnalysisAc
             <Line
               type="monotone"
               dataKey="ef"
-              stroke="#3b82f6"
-              strokeWidth={2}
-              dot={{ r: 3, fill: '#3b82f6', strokeWidth: 0 }}
+              stroke={layers.connect ? COLOR : 'none'}
+              strokeOpacity={fadeDots ? 0.5 : 1}
+              strokeWidth={layers.connect && fadeDots ? 1.5 : 2}
+              dot={{ r: 3, fill: COLOR, fillOpacity: fadeDots ? 0.45 : 1, strokeWidth: 0 }}
               activeDot={{ r: 4 }}
             />
+            {layers.rolling && (
+              <Line
+                type="monotone"
+                dataKey="rolling"
+                stroke={STRONG}
+                strokeWidth={2}
+                strokeDasharray="5 4"
+                dot={false}
+                activeDot={false}
+              />
+            )}
+            {layers.trend && fit && (
+              <Line
+                type="linear"
+                dataKey="trend"
+                stroke={STRONG}
+                strokeWidth={2.5}
+                dot={false}
+                activeDot={false}
+              />
+            )}
           </LineChart>
         </ResponsiveContainer>
+        </>
       )}
     </ChartCard>
   )

@@ -12,7 +12,12 @@ import {
 import { format } from 'date-fns'
 import { isZone2, zonesOn, type AnalysisActivity, type HrProfile } from '@/lib/analysis'
 import { KM_PER_MILE, formatPace, type Unit } from '@/lib/units'
+import { MIN_RUNS_FOR_SLOPE, rollingMedian, theilSen } from '@/lib/trend'
 import ChartCard, { ChartEmpty } from './ChartCard'
+import { TrendToggles, useTrendLayers } from './TrendLayers'
+
+const COLOR = '#8b5cf6'
+const STRONG = '#5b21b6'
 
 interface Point {
   ts: number
@@ -20,6 +25,8 @@ interface Point {
   paceKm: number // min/km
   pace: number // min per display unit
   hr: number
+  trend?: number
+  rolling?: number
 }
 
 export default function Zone2PaceTrend({
@@ -42,6 +49,27 @@ export default function Zone2PaceTrend({
     }))
     .sort((a, b) => a.ts - b.ts)
 
+  const { layers, toggle } = useTrendLayers('aerobic-pace')
+  const fit = theilSen(points.map(p => p.ts), points.map(p => p.pace))
+  const rolling = rollingMedian(points.map(p => p.pace))
+  const data: Point[] = points.map((p, i) => ({ ...p, trend: fit?.at(p.ts), rolling: rolling[i] }))
+
+  // Pace is min per unit; negative slope = getting faster.
+  const secPerMonth = fit ? Math.round(fit.slopePerDay * 30 * 60) : 0
+  const summary =
+    fit && points.length >= MIN_RUNS_FOR_SLOPE ? (
+      <>
+        Trend:{' '}
+        <span className={secPerMonth < 0 ? 'text-emerald-600 font-medium' : secPerMonth > 0 ? 'text-rose-600 font-medium' : 'font-medium'}>
+          {secPerMonth === 0
+            ? 'flat'
+            : `${Math.abs(secPerMonth)} s/${unit} ${secPerMonth < 0 ? 'faster' : 'slower'} per month`}
+        </span>{' '}
+        · {points.length} runs
+      </>
+    ) : undefined
+  const fadeDots = layers.trend || layers.rolling
+
   const current = zonesOn(profile, new Date())
 
   function formatTick(pace: number) {
@@ -59,8 +87,10 @@ export default function Zone2PaceTrend({
       {points.length < 3 ? (
         <ChartEmpty message="Need at least 3 easy (Zone 2) runs with pace and HR data in this date range." />
       ) : (
+        <>
+        <TrendToggles layers={layers} onToggle={toggle} color={COLOR} strong={STRONG} summary={summary} />
         <ResponsiveContainer width="100%" height={256}>
-          <LineChart data={points} margin={{ top: 8, right: 8, bottom: 4, left: -8 }}>
+          <LineChart data={data} margin={{ top: 8, right: 8, bottom: 4, left: -8 }}>
             <CartesianGrid stroke="#f4f4f5" />
             <XAxis
               dataKey="ts"
@@ -100,13 +130,36 @@ export default function Zone2PaceTrend({
             <Line
               type="monotone"
               dataKey="pace"
-              stroke="#8b5cf6"
-              strokeWidth={2}
-              dot={{ r: 3, fill: '#8b5cf6', strokeWidth: 0 }}
+              stroke={layers.connect ? COLOR : 'none'}
+              strokeOpacity={fadeDots ? 0.5 : 1}
+              strokeWidth={layers.connect && fadeDots ? 1.5 : 2}
+              dot={{ r: 3, fill: COLOR, fillOpacity: fadeDots ? 0.45 : 1, strokeWidth: 0 }}
               activeDot={{ r: 4 }}
             />
+            {layers.rolling && (
+              <Line
+                type="monotone"
+                dataKey="rolling"
+                stroke={STRONG}
+                strokeWidth={2}
+                strokeDasharray="5 4"
+                dot={false}
+                activeDot={false}
+              />
+            )}
+            {layers.trend && fit && (
+              <Line
+                type="linear"
+                dataKey="trend"
+                stroke={STRONG}
+                strokeWidth={2.5}
+                dot={false}
+                activeDot={false}
+              />
+            )}
           </LineChart>
         </ResponsiveContainer>
+        </>
       )}
     </ChartCard>
   )
