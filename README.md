@@ -32,7 +32,7 @@ Click a run to see its route on a map (green start, red finish), the weather at 
 
 ### Heatmap
 
-Every GPS track layered on one dark map. Routes you run often glow brighter. It opens on the **last 90 days around your most recent run**, wherever that was. Drag the date slider to change the range, or click **Reset to all time** to see every run. Your segments appear as blue lines you can click.
+Every GPS track layered on one dark map, with three layers: **Frequency** (streets you run often glow brighter), **Pace** (brighter blue where you're faster) and **Heart rate** (brighter red where it's higher). Pace and heart rate can be **Relative**, each run compared with its own usual, or **Absolute**. Tracks are grouped into ~30 m cells, and a street needs 3 runs before it gets a pace or heart-rate color. City buttons jump between the places you run, and **Last 90 days / This year / All time** set the date range next to the slider. Click any street for its numbers. The first and last 200 m of every run are hidden. Your segments appear as blue lines you can click.
 
 ![Heatmap](public/screenshots/heatmap.png)
 
