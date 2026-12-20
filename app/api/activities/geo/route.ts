@@ -1,7 +1,11 @@
 import { requireSession } from '@/lib/guards'
 import { findActivities } from '@/lib/activities'
 import { Prisma } from '@prisma/client'
+import { thinCoordinates, thinStream, type HeatRun } from '@/lib/heatmap/samples'
 
+// Heatmap data: every run with GPS, thinned to a point every ~20 m with its
+// speed and heart rate, and with the first and last 200 m cut off so no
+// track leads to where a run started (this route is open to the demo).
 export async function GET() {
   const { session, error } = await requireSession()
   if (error) return error
@@ -9,27 +13,35 @@ export async function GET() {
   const activities = await findActivities(session, {
     where: { coordinates: { not: Prisma.AnyNull } },
     orderBy: { date: 'desc' },
-    select: { id: true, date: true, coordinates: true },
+    select: {
+      id: true,
+      date: true,
+      coordinates: true,
+      stream: { select: { time: true, latitude: true, longitude: true, velocity: true, heartrate: true } },
+    },
   })
 
-  // The heatmap doesn't need full GPS fidelity — downsample long tracks
-  // to keep the payload small (full tracks can be ~100KB each).
-  const MAX_POINTS = 500
-
-  const withGps = activities
-    .filter(a => Array.isArray(a.coordinates) && a.coordinates.length > 0)
-    .map(a => {
-      const coords = a.coordinates as unknown[]
-      const date = a.date.toISOString()
-      if (coords.length <= MAX_POINTS) return { id: a.id, date, coordinates: coords }
-      const stride = Math.ceil(coords.length / MAX_POINTS)
-      const sampled = coords.filter((_, i) => i % stride === 0)
-      // Always keep the final point so the track doesn't end short
-      if (sampled[sampled.length - 1] !== coords[coords.length - 1]) {
-        sampled.push(coords[coords.length - 1])
+  const runs: HeatRun[] = []
+  for (const a of activities) {
+    const date = a.date.toISOString()
+    const s = a.stream
+    if (s && Array.isArray(s.time) && Array.isArray(s.latitude) && Array.isArray(s.longitude)) {
+      const thinned = thinStream({
+        time: s.time as number[],
+        latitude: s.latitude as (number | null)[],
+        longitude: s.longitude as (number | null)[],
+        velocity: Array.isArray(s.velocity) ? (s.velocity as number[]) : null,
+        heartrate: Array.isArray(s.heartrate) ? (s.heartrate as number[]) : null,
+      })
+      if (thinned) {
+        runs.push({ id: a.id, date, ...thinned })
+        continue
       }
-      return { id: a.id, date, coordinates: sampled }
-    })
+    }
+    if (!Array.isArray(a.coordinates)) continue
+    const pts = thinCoordinates(a.coordinates as { lat: number; lng: number }[])
+    if (pts) runs.push({ id: a.id, date, v: null, hr: null, pts })
+  }
 
-  return Response.json(withGps)
+  return Response.json(runs)
 }

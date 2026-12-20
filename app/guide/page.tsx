@@ -315,10 +315,28 @@ export default async function GuidePage() {
             shot={{ src: '/screenshots/heatmap.png', alt: 'Heatmap of GPS tracks', height: 1000 }}
           >
             <p>
-              Every GPS track layered on one dark map; routes you run often glow brighter. It opens on
-              the last 90 days around your most recent run, wherever that was. Drag the date slider to
-              change the range, or click <strong>Reset to all time</strong>. Blue lines are your
-              segments; click one to jump to it.
+              Every GPS track layered on one dark map. City buttons jump between the places you run.
+              Drag the date slider, or pick <strong>Last 90 days</strong>,{' '}
+              <strong>This year</strong> or <strong>All time</strong>.
+            </p>
+            <ul>
+              <li>
+                <strong>Frequency</strong>: streets you run often glow brighter.
+              </li>
+              <li>
+                <strong>Pace</strong>: brighter blue where you run faster.
+              </li>
+              <li>
+                <strong>Heart rate</strong>: brighter red where your heart rate runs higher.
+              </li>
+            </ul>
+            <p>
+              <strong>Relative</strong> compares each run with its own usual pace and heart rate, so an
+              interval day doesn’t make a street look fast; it shows where you’re consistently quicker
+              or working harder, like hills and busy crossings. <strong>Absolute</strong> shows the
+              plain pace and bpm. Streets with fewer than 3 runs stay grey. Click any street for its
+              numbers. The first and last 200 m of every run are hidden so no track leads to where you
+              started. Blue lines are your segments; click one to jump to it.
             </p>
           </Page>
 
