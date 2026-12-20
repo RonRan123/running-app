@@ -75,7 +75,7 @@ function ProjectionCard({ view, unit, onWhy }: { view: RaceView; unit: Unit; onW
               </p>
             </div>
           )}
-          <div className="border-t border-zinc-100 pt-3 space-y-1 text-sm">
+          <div className="border-t border-zinc-100 pt-3 space-y-1 text-sm text-zinc-900">
             <div className="flex justify-between gap-3">
               <span className="text-zinc-600">Goal</span>
               <span className="tabular-nums font-medium">
@@ -347,31 +347,31 @@ export default function RacePlanView({ view }: { view: RaceView }) {
             onSelect={i => setDrawer({ kind: 'week', index: i })}
           />
         </div>
-        <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mt-4 pt-4 border-t border-zinc-100 text-sm">
+        <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mt-4 pt-4 border-t border-zinc-100 text-sm text-zinc-900">
           <div>
-            <dt className="text-xs text-zinc-500">Baseline</dt>
+            <dt className="text-xs text-zinc-600">Baseline</dt>
             <dd className="font-semibold mt-0.5">{fmtDistance(plan.baselineKm, unit, 0)}/wk</dd>
           </div>
           <div>
-            <dt className="text-xs text-zinc-500">Planned peak</dt>
+            <dt className="text-xs text-zinc-600">Planned peak</dt>
             <dd className="font-semibold mt-0.5">
               {fmtDistance(plan.peakKm, unit, 0)} · wk {plan.peakWeek}
             </dd>
           </div>
           <div>
-            <dt className="text-xs text-zinc-500">Longest run</dt>
+            <dt className="text-xs text-zinc-600">Longest run</dt>
             <dd className="font-semibold mt-0.5">
               {fmtHalf(plan.longestLong.km, unit)} · wk {plan.longestLong.week}
             </dd>
           </div>
           <div>
-            <dt className="text-xs text-zinc-500">Taper</dt>
+            <dt className="text-xs text-zinc-600">Taper</dt>
             <dd className="font-semibold mt-0.5">
               {RULES.taperRates.map(r => `${Math.round(r * 100)}%`).join(' → ')} of peak, then easy runs + race
             </dd>
           </div>
           <div>
-            <dt className="text-xs text-zinc-500">On plan so far</dt>
+            <dt className="text-xs text-zinc-600">On plan so far</dt>
             <dd className="font-semibold mt-0.5">
               {plan.onPlanPct == null ? '—' : `${Math.round(plan.onPlanPct * 100)}% of planned`}
             </dd>
