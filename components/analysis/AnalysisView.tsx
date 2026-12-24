@@ -119,7 +119,7 @@ export default function AnalysisView({
       {/* Aerobic development — driven by the date range above */}
       <AerobicScatter activities={inRange} unit={unit} />
       <div className="grid gap-6 lg:grid-cols-2">
-        <EfficiencyTrend activities={inRange} />
+        <EfficiencyTrend activities={inRange} hrCap={zones.easyMax} />
         <Zone2PaceTrend activities={inRange} profile={profile} unit={unit} />
       </div>
       <ZoneDistribution weekly={weeklyZones} />

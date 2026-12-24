@@ -12,9 +12,9 @@ import {
 import { format } from 'date-fns'
 import { isZone2, zonesOn, type AnalysisActivity, type HrProfile } from '@/lib/analysis'
 import { KM_PER_MILE, formatPace, type Unit } from '@/lib/units'
-import { MIN_RUNS_FOR_SLOPE, rollingMedian, theilSen } from '@/lib/trend'
+import { rollingMedian, theilSen, trendStatus } from '@/lib/trend'
 import ChartCard, { ChartEmpty } from './ChartCard'
-import { TrendToggles, useTrendLayers } from './TrendLayers'
+import { TrendSummary, TrendToggles, useTrendLayers } from './TrendLayers'
 
 const COLOR = '#8b5cf6'
 const STRONG = '#5b21b6'
@@ -50,24 +50,23 @@ export default function Zone2PaceTrend({
     .sort((a, b) => a.ts - b.ts)
 
   const { layers, toggle } = useTrendLayers('aerobic-pace')
-  const fit = theilSen(points.map(p => p.ts), points.map(p => p.pace))
+  const ts = points.map(p => p.ts)
+  const fit = theilSen(ts, points.map(p => p.pace))
+  const status = trendStatus(ts, fit)
   const rolling = rollingMedian(points.map(p => p.pace))
   const data: Point[] = points.map((p, i) => ({ ...p, trend: fit?.at(p.ts), rolling: rolling[i] }))
 
   // Pace is min per unit; negative slope = getting faster.
   const secPerMonth = fit ? Math.round(fit.slopePerDay * 30 * 60) : 0
-  const summary =
-    fit && points.length >= MIN_RUNS_FOR_SLOPE ? (
-      <>
-        Trend:{' '}
-        <span className={secPerMonth < 0 ? 'text-emerald-600 font-medium' : secPerMonth > 0 ? 'text-rose-600 font-medium' : 'font-medium'}>
-          {secPerMonth === 0
-            ? 'flat'
-            : `${Math.abs(secPerMonth)} s/${unit} ${secPerMonth < 0 ? 'faster' : 'slower'} per month`}
-        </span>{' '}
-        · {points.length} runs
-      </>
-    ) : undefined
+  const summary = (
+    <TrendSummary status={status} ts={ts}>
+      <span className={secPerMonth < 0 ? 'text-emerald-600 font-medium' : secPerMonth > 0 ? 'text-rose-600 font-medium' : 'font-medium'}>
+        {secPerMonth === 0
+          ? 'flat'
+          : `${Math.abs(secPerMonth)} s/${unit} ${secPerMonth < 0 ? 'faster' : 'slower'} per month`}
+      </span>
+    </TrendSummary>
+  )
   const fadeDots = layers.trend || layers.rolling
 
   const current = zonesOn(profile, new Date())
@@ -147,12 +146,13 @@ export default function Zone2PaceTrend({
                 activeDot={false}
               />
             )}
-            {layers.trend && fit && (
+            {layers.trend && status !== 'insufficient' && (
               <Line
                 type="linear"
                 dataKey="trend"
                 stroke={STRONG}
-                strokeWidth={2.5}
+                strokeWidth={status === 'clear' ? 2.5 : 1.5}
+                strokeOpacity={status === 'clear' ? 1 : 0.4}
                 dot={false}
                 activeDot={false}
               />
