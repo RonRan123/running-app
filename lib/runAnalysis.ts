@@ -343,6 +343,15 @@ export interface Split {
   elevGainM: number | null
 }
 
+/**
+ * Efficiency factor of one split: meters per minute, per bpm. Uses elapsed
+ * time like the pace next to it, so stops lower it. Null without heart rate.
+ */
+export function splitEfficiency(split: Split): number | null {
+  if (!split.avgHr || split.seconds <= 0) return null
+  return split.distanceM / (split.seconds / 60) / split.avgHr
+}
+
 /** Per-mile or per-km splits computed from the cumulative distance stream. */
 export function computeSplits(streams: RunStreams, splitMeters: number): Split[] {
   const { time, heartrate, altitude } = streams

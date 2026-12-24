@@ -416,7 +416,9 @@ export default async function GuidePage() {
             <Chart id="aerobic-efficiency" name="Aerobic Efficiency" want="rising line">
               <p>
                 Meters per minute, per heartbeat: how much speed each heartbeat buys you. Rising means
-                improving. Expect noise from run to run; judge the slope over weeks, not days.
+                improving. Expect noise from run to run, so a monthly rate only appears with at least
+                six weeks of runs and a slope that chance can’t explain. Hide runs above your easy heart
+                rate to compare like with like. Each run’s own page shows the same number per mile.
               </p>
             </Chart>
             <Chart id="aerobic-pace" name="Aerobic Pace" want="rising line (faster)">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DAY_MS, rollingMedian, theilSen } from '@/lib/trend'
+import { DAY_MS, rollingMedian, theilSen, trendStatus } from '@/lib/trend'
 
 const day = (n: number) => n * DAY_MS
 
@@ -27,6 +27,37 @@ describe('theilSen', () => {
   it('returns null when every run is on the same date', () => {
     expect(theilSen([day(1), day(1)], [1, 2])).toBeNull()
     expect(theilSen([], [])).toBeNull()
+  })
+})
+
+describe('trendStatus', () => {
+  const status = (days: number[], ys: number[]) => {
+    const ts = days.map(day)
+    return trendStatus(ts, theilSen(ts, ys))
+  }
+  const weekly = [0, 7, 14, 21, 28, 35, 42]
+
+  it('needs six weeks of data, however steady the slope', () => {
+    expect(status([0, 7, 14, 21, 28, 35, 41], [1, 2, 3, 4, 5, 6, 7])).toBe('insufficient')
+    expect(status(weekly, [1, 2, 3, 4, 5, 6, 7])).toBe('clear')
+  })
+
+  it('needs enough runs', () => {
+    expect(status([0, 20, 40, 60], [1, 2, 3, 4])).toBe('insufficient')
+    expect(status([], [])).toBe('insufficient')
+  })
+
+  it('is clear for a steady fall too', () => {
+    expect(status(weekly, [7, 6, 5, 4, 3, 2, 1])).toBe('clear')
+  })
+
+  it('is unclear when scatter swamps the slope', () => {
+    // Shape of a real chart that used to read "−7.3% per month".
+    expect(status([0, 9, 17, 25, 31, 58], [0.855, 0.932, 0.893, 0.802, 0.865, 0.878])).toBe('unclear')
+  })
+
+  it('is unclear for identical values', () => {
+    expect(status(weekly, [1, 1, 1, 1, 1, 1, 1])).toBe('unclear')
   })
 })
 
