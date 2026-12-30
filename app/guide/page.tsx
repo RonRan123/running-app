@@ -513,7 +513,7 @@ export default async function GuidePage() {
             </p>
             <p>
               <strong className="text-zinc-900">Projected finish.</strong> “If you raced today” blends Riegel’s formula
-              from your recent hard efforts with a heart-rate-vs-pace fit from everyday runs, shown as a range with a
+              from your hard efforts (recent ones count most) with a heart-rate-vs-pace fit from everyday runs, shown as a range with a
               confidence level. “If training goes to plan” is a deliberately cautious estimate for race day.
             </p>
             <p>

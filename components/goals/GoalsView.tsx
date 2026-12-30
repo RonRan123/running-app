@@ -19,6 +19,8 @@ export interface GoalWithPrediction {
   distance: number // km
   goalTime: number // seconds
   prediction: Prediction | null
+  /** Which checks failed, when there is no prediction. */
+  missing: string | null
   /** This week of the race plan, while the season is running. */
   week: { number: number; of: number; phase: Phase; cutback: boolean; targetKm: number; doneKm: number } | null
   startsOn: string | null // season start, before it begins
@@ -70,7 +72,7 @@ export default function GoalsView({
             ))}
           </div>
         )}
-        {!isDemo && <GoalForm />}
+        {!isDemo && <GoalForm unit={unit} />}
       </div>
 
       <div className="space-y-4">

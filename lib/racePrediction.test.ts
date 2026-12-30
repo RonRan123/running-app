@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { addDaysToKey } from '@/lib/activitySummary'
 import {
+  assessRace,
   bestWindow,
+  hrPoints,
   predictRace,
   predictionTrend,
   riegel,
@@ -178,5 +180,90 @@ describe('trend and paces', () => {
     expect(p.threshold).toBeLessThan(p.race)
     expect(p.tenK).toBeLessThan(p.race)
     expect(p.race).toBeCloseTo(7000 / 60 / 21.0975, 6)
+  })
+})
+
+describe('steady easy running', () => {
+  /** 24 runs whose average heart rate barely moves. */
+  const narrow = () =>
+    Array.from({ length: 24 }, (_, i) => run(addDaysToKey(TODAY, -2 - i * 2), 8, 6.6 - 0.05 * (i % 4), 144 + (i % 4)))
+
+  it('scales up usual pace when there is no trend to fit', () => {
+    const p = predictRace(input(narrow()))!
+    expect(p.methods.map(m => m.rule)).toEqual(['HR_EASY_PACE'])
+    expect(p.methods[0].detail).toContain('only varied by about 1 bpm')
+    expect(p.confidence).toBe('low')
+    expect((p.high - p.low) / p.seconds).toBeCloseTo(2 * RULES.rangePctEstimate, 2)
+    const pace = p.seconds / 60 / 21.0975
+    expect(pace).toBeLessThan(6.5)
+    expect(pace).toBeGreaterThan(4.5)
+  })
+
+  it('says so when higher heart rates are not faster', () => {
+    const runs = narrow().map((_, i) => run(addDaysToKey(TODAY, -2 - i * 2), 8, 6.3 + 0.1 * (i % 4), 136 + 4 * (i % 4)))
+    const p = predictRace(input(runs))!
+    expect(p.methods[0].rule).toBe('HR_EASY_PACE')
+    expect(p.methods[0].detail).toContain('didn’t clearly go with faster')
+  })
+
+  it('leaves the estimate out when there is a recent hard effort', () => {
+    const p = predictRace(input([...narrow(), run('2026-11-10', 10, 5.25, 172)]))!
+    expect(p.methods.map(m => m.rule)).toEqual(['RIEGEL_K'])
+    expect(p.confidence).toBe('medium')
+  })
+
+  it('finds the trend inside runs that all average the same', () => {
+    // Each run: 20 min easy, 20 min steadier, 20 min easy.
+    const runs = narrow().map(r => {
+      const time = Array.from({ length: 3601 }, (_, i) => i)
+      const fast = (t: number) => t >= 1200 && t < 2400
+      let d = 0
+      const distance = time.map(t => (t ? (d += fast(t) ? 3 : 2.4) : 0))
+      return { ...r, durationSec: 3600, distanceKm: d / 1000, avgHeartRate: 145, streams: { time, distance, heartrate: time.map(t => (fast(t) ? 155 : 140)) } }
+    })
+    expect(predictRace(input(runs))!.methods[0].rule).toBe('HR_PACE_MODEL')
+  })
+
+  it('skips walking and stops in heart-rate blocks', () => {
+    const r = run('2027-01-01', 8, 6, 145)
+    const stop = 1000 // stand still for a minute
+    r.streams!.distance = r.streams!.time.map(t => (t < stop ? t : t < stop + 60 ? stop : t - 60) * 2.8)
+    const full = hrPoints(run('2027-01-01', 8, 6, 145)).length
+    expect(hrPoints(r)).toHaveLength(full - 1)
+  })
+})
+
+describe('older efforts', () => {
+  const old = () => run(addDaysToKey(TODAY, -200), 10, 5.25, 172)
+
+  it('supports a low-confidence projection from a hard effort within a year', () => {
+    const p = predictRace(input([old()]))!
+    expect(p.methods[0].rule).toBe('RIEGEL_K')
+    expect(p.confidence).toBe('low')
+    expect(p.confidenceReason).toContain('200 days ago')
+    expect(predictRace(input([run(addDaysToKey(TODAY, -400), 10, 5.25, 172)]))).toBeNull()
+  })
+
+  it('leans on current running over an old effort', () => {
+    const p = predictRace(input([...easyWeeks(), old()]))!
+    expect(p.methods.map(m => m.weight)).toEqual([RULES.olderEffortWeight, 1 - RULES.olderEffortWeight])
+  })
+})
+
+describe('no projection', () => {
+  it('names the checks that failed', () => {
+    const { prediction, missing } = assessRace(input([run('2027-01-02', 8, 6.5, 138), run('2027-01-04', 2, 6.5, 138)]))
+    expect(prediction).toBeNull()
+    expect(missing).toContain('1 of the 6')
+    expect(missing).toContain('1 didn’t meet that')
+    expect(missing).toContain('averaged 138 bpm, and hard starts at 158')
+  })
+})
+
+describe('distance glitches', () => {
+  it('finds the real hard effort in a run with a distance jump', () => {
+    const r = run('2026-12-19', 10, 5.25, 172)
+    const jumped = { ...r, streams: { ...r.streams!, distance: r.streams!.distance.map((d, i) => (i > 60 ? d + 6000 : d)) } }
+    expect(bestWindow(jumped, 5)!.seconds).toBeCloseTo(bestWindow(r, 5)!.seconds, -1)
   })
 })

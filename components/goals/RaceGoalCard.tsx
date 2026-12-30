@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { formatDistance, formatDuration, formatPace, type Unit } from '@/lib/units'
 import { fmtDistance, fmtRange } from '@/lib/raceFormat'
+import GoalForm from './GoalForm'
 import type { GoalWithPrediction } from './GoalsView'
 
 const PHASE = {
@@ -26,6 +27,7 @@ export default function RaceGoalCard({
 }) {
   const router = useRouter()
   const [deleting, setDeleting] = useState(false)
+  const [editing, setEditing] = useState(false)
 
   const raceDay = parseISO(goal.date)
   const daysOut = differenceInCalendarDays(raceDay, new Date())
@@ -45,6 +47,8 @@ export default function RaceGoalCard({
     router.refresh()
   }
 
+  if (editing) return <GoalForm unit={unit} goal={goal} onClose={() => setEditing(false)} />
+
   return (
     <div className="bg-white rounded-2xl border border-zinc-200 p-5">
       <div className="flex items-start justify-between gap-3">
@@ -56,13 +60,21 @@ export default function RaceGoalCard({
           </p>
         </div>
         {!readOnly && (
-          <button
-            onClick={remove}
-            disabled={deleting}
-            className="text-xs text-zinc-500 hover:text-red-600 transition-colors disabled:opacity-50 min-h-8"
-          >
-            Delete
-          </button>
+          <div className="flex gap-4 shrink-0">
+            <button
+              onClick={() => setEditing(true)}
+              className="text-xs text-zinc-500 hover:text-zinc-900 transition-colors min-h-8"
+            >
+              Edit
+            </button>
+            <button
+              onClick={remove}
+              disabled={deleting}
+              className="text-xs text-zinc-500 hover:text-red-600 transition-colors disabled:opacity-50 min-h-8"
+            >
+              Delete
+            </button>
+          </div>
         )}
       </div>
 
@@ -89,7 +101,7 @@ export default function RaceGoalCard({
             </>
           ) : (
             <p className="text-sm text-zinc-500 mt-1">
-              Not enough data yet: needs a hard 5K+ effort, or six runs with heart rate.
+              {goal.missing}
             </p>
           )}
         </div>

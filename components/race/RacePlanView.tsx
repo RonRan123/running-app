@@ -39,8 +39,7 @@ function ProjectionCard({ view, unit, onWhy }: { view: RaceView; unit: Unit; onW
       <h2 className="text-sm font-semibold text-zinc-900">Projected finish</h2>
       {!p ? (
         <p className="text-sm text-zinc-500">
-          Not enough data yet. Log a hard effort of 5K or more, or six runs with heart rate, and a projection appears
-          here.
+          {view.missing}
         </p>
       ) : (
         <>
@@ -394,6 +393,7 @@ export default function RacePlanView({ view }: { view: RaceView }) {
           target={drawer}
           weeks={plan.weeks}
           prediction={view.prediction}
+          missing={view.missing}
           unit={unit}
           onClose={closeDrawer}
           onTarget={setDrawer}

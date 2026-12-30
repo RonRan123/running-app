@@ -42,7 +42,7 @@ export function withoutExcluded<T extends { id: string }>(activities: T[]): T[] 
 }
 
 // Assumed resting HR for TRIMP — not collected anywhere in the app.
-const REST_HR = 60
+export const REST_HR = 60
 // Fallback when no activity has a recorded max HR.
 const DEFAULT_MAX_HR = 190
 

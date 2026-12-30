@@ -45,6 +45,7 @@ export default function WhyDrawer({
   target,
   weeks,
   prediction,
+  missing,
   unit,
   onClose,
   onTarget,
@@ -52,6 +53,7 @@ export default function WhyDrawer({
   target: DrawerTarget
   weeks: PlanWeek[]
   prediction: Prediction | null
+  missing: string | null
   unit: Unit
   onClose: () => void
   onTarget: (t: DrawerTarget) => void
@@ -173,8 +175,7 @@ export default function WhyDrawer({
 
           {!week && !prediction && (
             <p className="text-sm text-zinc-600">
-              Not enough data yet. The projection needs either a hard effort of 5K or more in the last 90 days, or at
-              least 6 runs with heart rate in the last 8 weeks.
+              {missing}
             </p>
           )}
 

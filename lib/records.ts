@@ -1,4 +1,5 @@
 import { withoutExcluded } from '@/lib/analysis'
+import { cleanDistance, isPlausibleTime } from '@/lib/plausible'
 import { KM_PER_MILE } from '@/lib/units'
 
 export interface PrTarget {
@@ -36,13 +37,15 @@ export interface Effort {
 /**
  * Fastest contiguous stretch covering `targetKm` within one run.
  * Uses a two-pointer sweep over the cumulative distance stream; falls back to
- * scaling the whole-run average pace when no streams are stored.
+ * scaling the whole-run average pace when no streams are stored. Distance
+ * jumps and times no human could run are ignored.
  */
 export function bestEffortForRun(a: EffortActivity, targetKm: number): Effort | null {
   const targetM = targetKm * 1000
 
   if (a.streams) {
-    const { time, distance } = a.streams
+    const { time } = a.streams
+    const distance = cleanDistance(time, a.streams.distance)
     if (distance[distance.length - 1] < targetM) return null
 
     let best = Infinity
@@ -52,17 +55,19 @@ export function bestEffortForRun(a: EffortActivity, targetKm: number): Effort | 
       if (j === distance.length) break
       best = Math.min(best, time[j] - time[i])
     }
-    if (!Number.isFinite(best) || best <= 0) return null
+    if (!Number.isFinite(best) || !isPlausibleTime(best, targetKm)) return null
     return { activityId: a.id, name: a.name, date: a.date, seconds: best, fromStreams: true }
   }
 
   // Whole-run fallback: only count runs that actually covered the distance.
   if (a.distance < targetKm || a.duration <= 0) return null
+  const seconds = Math.round(a.duration * (targetKm / a.distance))
+  if (!isPlausibleTime(seconds, targetKm)) return null
   return {
     activityId: a.id,
     name: a.name,
     date: a.date,
-    seconds: Math.round(a.duration * (targetKm / a.distance)),
+    seconds,
     fromStreams: false,
   }
 }

@@ -6,7 +6,7 @@ import { hrProfile, withoutExcluded, type HrProfile } from '@/lib/analysis'
 import { addDaysToKey, dayKeyInZone } from '@/lib/activitySummary'
 import { timeZoneFrom } from '@/lib/userSettings'
 import { buildRacePlan, type CheckIn, type Level, type RacePlan } from '@/lib/racePlan'
-import { predictRace, predictionTrend, trainingPaces, type Prediction, type PredictionRun } from '@/lib/racePrediction'
+import { assessRace, predictionTrend, trainingPaces, type Prediction, type PredictionRun } from '@/lib/racePrediction'
 import type { RaceWeekHint } from '@/lib/trainingPlan'
 
 // Server-side assembly of the race page. Streams are read here and never
@@ -109,6 +109,7 @@ export interface RaceView {
   today: string
   daysOut: number
   prediction: Prediction | null
+  missing: string | null // why there is no prediction
   trend: { weekStart: string; seconds: number | null }[]
   plan: RacePlan | null
 }
@@ -125,7 +126,7 @@ export function raceView(goal: RaceGoal, data: RaceData, { trend = true } = {}):
     raceKm: goal.distance,
     raceDate,
   }
-  const prediction = predictRace(predInput)
+  const { prediction, missing } = assessRace(predInput)
   const paces = prediction ? trainingPaces(prediction.seconds, goal.distance) : null
   const plan = buildRacePlan({
     runs: data.runs.map(r => ({ id: r.id, date: r.date, distanceKm: r.distanceKm, durationSec: r.durationSec })),
@@ -140,6 +141,7 @@ export function raceView(goal: RaceGoal, data: RaceData, { trend = true } = {}):
     today: data.today,
     daysOut: Math.round((Date.parse(raceDate) - Date.parse(data.today)) / 86_400_000),
     prediction,
+    missing,
     trend: trend ? predictionTrend(predInput, 8) : [],
     plan,
   }
