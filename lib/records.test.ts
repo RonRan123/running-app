@@ -22,3 +22,22 @@ describe('bestEfforts', () => {
     }
   })
 })
+
+describe('glitches', () => {
+  // 30 min at 3 m/s, so a true mile is about 536 s.
+  const time = Array.from({ length: 1801 }, (_, i) => i)
+  const mile = (distance: number[]) =>
+    bestEfforts([{ ...run('r', 1800), streams: { time, distance } }]).find(r => r.target.label === '1 Mile')!.best.seconds
+
+  it('ignores distance that jumps, spikes or drops to zero', () => {
+    const d = time.map(t => t * 3)
+    expect(mile(d)).toBeCloseTo(537, -1)
+    expect(mile(d.map((x, i) => (i > 900 ? x + 2000 : x)))).toBeCloseTo(537, -1)
+    expect(mile(d.map((x, i) => (i === 900 ? 9000 : x)))).toBeCloseTo(537, -1)
+    expect(mile(d.map((x, i) => (i === 900 ? 0 : x)))).toBeCloseTo(537, -1)
+  })
+
+  it('drops whole-run averages no human could run', () => {
+    expect(bestEfforts([run('r', 300)])).toEqual([])
+  })
+})

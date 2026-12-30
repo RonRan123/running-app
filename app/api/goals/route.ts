@@ -1,4 +1,5 @@
 import { requireAdmin, requireSession } from '@/lib/guards'
+import { goalFromBody } from '@/lib/goalInput'
 import { prisma } from '@/lib/prisma'
 
 export async function GET() {
@@ -15,25 +16,9 @@ export async function POST(request: Request) {
   const { error } = await requireAdmin()
   if (error) return error
 
-  const body = await request.json().catch(() => null)
-  const name = typeof body?.name === 'string' ? body.name.trim() : ''
-  const date = body?.date ? new Date(body.date) : null
-  const distance = Number(body?.distance)
-  const goalTime = Number(body?.goalTime)
+  const input = goalFromBody(await request.json().catch(() => null))
+  if ('error' in input) return Response.json({ error: input.error }, { status: 400 })
 
-  if (!name) return Response.json({ error: 'Race name is required' }, { status: 400 })
-  if (!date || isNaN(date.getTime())) {
-    return Response.json({ error: 'A valid race date is required' }, { status: 400 })
-  }
-  if (!(distance > 0)) {
-    return Response.json({ error: 'Distance must be greater than 0' }, { status: 400 })
-  }
-  if (!Number.isInteger(goalTime) || goalTime <= 0) {
-    return Response.json({ error: 'Goal time must be a positive number of seconds' }, { status: 400 })
-  }
-
-  const goal = await prisma.raceGoal.create({
-    data: { name, date, distance, goalTime },
-  })
+  const goal = await prisma.raceGoal.create({ data: input.goal })
   return Response.json(goal, { status: 201 })
 }

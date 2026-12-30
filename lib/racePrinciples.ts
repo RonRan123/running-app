@@ -59,13 +59,22 @@ export const RULES = {
   lowEnjoymentWeeks: 2,
   // Prediction
   qualifyingWindowDays: 90,
+  olderEffortDays: 365, // older hard efforts still count, faded and with low confidence
   minEffortKm: 5, // never stretch an effort shorter than 5K to a half
   riegelK: { high: 1.06, low: 1.08, highMileageKm: mi(40), lowMileageKm: mi(20) },
   hmHrShare: 0.88, // half-marathon effort ≈ 85–90% of max HR
   hrModelDays: 56,
   hrModelMinRuns: 6,
+  hrBlockSec: 300, // heart rate vs. pace is read in 5-minute blocks within each run…
+  hrBlockSkipSec: 600, // …after a 10-minute warm-up…
+  hrBlockEndSec: 3600, // …and before heart-rate drift sets in
+  hrBlockMinSpeed: 2, // m/s; slower blocks are walking
+  hrModelMinSpread: 3, // bpm of variation needed to fit a trend
+  hrModelMinCorrelation: 0.3, // weaker than this and the trend is noise
   blendWeights: { riegel: 0.6, hr: 0.4 },
+  olderEffortWeight: 0.3, // Riegel’s share when every hard effort is older than 90 days
   rangePct: { high: 0.02, medium: 0.03, low: 0.05 },
+  rangePctEstimate: 0.08, // no recent hard effort and no usable trend
   gainPerWeek: 0.003, // "if training goes to plan": ≤ 0.3% per remaining training week…
   gainMax: 0.03, // …capped at 3%
 } as const
@@ -286,7 +295,7 @@ const list: Principle[] = [
   {
     id: 'QUALIFYING_EFFORT',
     title: 'Only real efforts predict races',
-    says: `Only hard efforts of ${RULES.minEffortKm} km or more from the last ${RULES.qualifyingWindowDays} days count: high heart rate over the stretch, or a run named as a race or time trial.`,
+    says: `Only hard efforts of ${RULES.minEffortKm} km or more count: high heart rate over the stretch, or a run named as a race or time trial. Efforts fade with age; ones older than ${RULES.qualifyingWindowDays} days (up to a year) can only support a low-confidence projection.`,
     value: `≥ ${RULES.minEffortKm} km · hard`,
     evidence: 'app',
     sources: ['RONR'],
@@ -302,11 +311,20 @@ const list: Principle[] = [
   {
     id: 'HR_PACE_MODEL',
     title: 'Heart rate vs. pace',
-    says: `Fit pace against heart rate on your recent runs and read off the pace at ~${pct(RULES.hmHrShare)} of max HR, a typical half-marathon effort.`,
+    says: `Fit pace against heart rate over 5-minute blocks of your recent runs and read off the pace at ~${pct(RULES.hmHrShare)} of max HR, a typical half-marathon effort.`,
     value: `${pct(RULES.hmHrShare)} max HR`,
     evidence: 'consensus',
     note: 'Extrapolates from easy runs, so it carries less weight than a real effort.',
     sources: ['Daniels’ Running Formula (intensity vs. %HRmax)'],
+  },
+  {
+    id: 'HR_EASY_PACE',
+    title: 'Scaled up from easy pace',
+    says: 'When every run is at a similar heart rate there is no trend to fit, so scale your usual pace by heart-rate reserve: working 20% harder means running about 20% faster.',
+    value: `${pct(RULES.hmHrShare)} max HR`,
+    evidence: 'app',
+    note: `Heart-rate reserve tracks oxygen use closely, but this is a long stretch from easy running (and assumes a resting heart rate of 60), so it is always low confidence, ±${pct(RULES.rangePctEstimate)}. Not used when there is a recent hard effort.`,
+    sources: ['Swain & Leutholtz 1997, Med Sci Sports Exerc (%HR reserve vs. %VO₂ reserve)', 'RONR'],
   },
   {
     id: 'BLEND',

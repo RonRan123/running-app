@@ -36,6 +36,7 @@ export default async function GoalsPage() {
       distance: g.distance,
       goalTime: g.goalTime,
       prediction: view.prediction,
+      missing: view.missing,
       week: w && {
         number: w.number,
         of: plan!.weeks.length,

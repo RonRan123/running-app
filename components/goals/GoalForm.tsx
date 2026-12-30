@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { KM_PER_MILE } from '@/lib/units'
+import { parseGoalTime } from '@/lib/goalInput'
+import { KM_PER_MILE, formatDuration, formatPace, type Unit } from '@/lib/units'
 
 const DISTANCE_PRESETS = [
   { label: '5K', km: 5 },
@@ -11,54 +12,77 @@ const DISTANCE_PRESETS = [
   { label: 'Marathon', km: 42.195 },
 ]
 
-function parseTimeToSeconds(value: string): number | null {
-  const parts = value.split(':').map(p => Number(p))
-  if (parts.some(p => isNaN(p) || p < 0)) return null
-  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2]
-  if (parts.length === 2) return parts[0] * 60 + parts[1]
-  return null
+export interface EditableGoal {
+  id: string
+  name: string
+  date: string // yyyy-MM-dd
+  distance: number // km
+  goalTime: number // seconds
 }
 
-export default function GoalForm() {
+/** Adds a race goal, or edits `goal` when given (then `onClose` ends the edit). */
+export default function GoalForm({
+  unit,
+  goal,
+  onClose,
+}: {
+  unit: Unit
+  goal?: EditableGoal
+  onClose?: () => void
+}) {
+  const preset = goal && DISTANCE_PRESETS.find(d => Math.abs(d.km - goal.distance) < 0.01)
+  const startMiles = goal && !preset ? String(Number((goal.distance / KM_PER_MILE).toFixed(2))) : ''
   const router = useRouter()
-  const [open, setOpen] = useState(false)
-  const [name, setName] = useState('')
-  const [date, setDate] = useState('')
-  const [distanceKm, setDistanceKm] = useState<number | 'custom'>(42.195)
-  const [customMiles, setCustomMiles] = useState('')
-  const [time, setTime] = useState('')
+  const [open, setOpen] = useState(!!goal)
+  const [name, setName] = useState(goal?.name ?? '')
+  const [date, setDate] = useState(goal?.date ?? '')
+  const [distanceKm, setDistanceKm] = useState<number | 'custom'>(goal ? (preset?.km ?? 'custom') : 42.195)
+  const [customMiles, setCustomMiles] = useState(startMiles)
+  const [time, setTime] = useState(goal ? formatDuration(goal.goalTime) : '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const distance =
+    distanceKm !== 'custom'
+      ? distanceKm
+      : goal && !preset && customMiles === startMiles
+      ? goal.distance // untouched: don't round it
+      : Number(customMiles) * KM_PER_MILE
+  const goalTime = parseGoalTime(time, distance)
+
+  function close() {
+    setOpen(false)
+    onClose?.()
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
 
-    const goalTime = parseTimeToSeconds(time)
-    if (goalTime == null) {
-      setError('Goal time must look like 3:30:00 or 45:00')
-      return
-    }
-    const distance =
-      distanceKm === 'custom' ? Number(customMiles) * KM_PER_MILE : distanceKm
     if (!(distance > 0)) {
       setError('Enter a custom distance in miles')
+      return
+    }
+    if (goalTime == null) {
+      setError('Enter a realistic goal time for the distance, like 3:30:00 or 45:00')
       return
     }
 
     setSaving(true)
     try {
-      const res = await fetch('/api/goals', {
-        method: 'POST',
+      const res = await fetch(goal ? `/api/goals/${goal.id}` : '/api/goals', {
+        method: goal ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, date, distance, goalTime }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? 'Failed to save goal')
-      setOpen(false)
-      setName('')
-      setDate('')
-      setTime('')
+      close()
+      if (!goal) {
+        setName('')
+        setDate('')
+        setTime('')
+      }
       router.refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save goal')
@@ -123,7 +147,7 @@ export default function GoalForm() {
             <span className="text-xs text-zinc-500 font-medium">Custom distance (miles)</span>
             <input
               type="number"
-              step="0.1"
+              step="any"
               min="0.1"
               value={customMiles}
               onChange={e => setCustomMiles(e.target.value)}
@@ -141,6 +165,11 @@ export default function GoalForm() {
             placeholder="3:30:00"
             className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
           />
+          {goalTime != null && (
+            <span className="mt-1 block text-xs text-zinc-500 tabular-nums" aria-live="polite">
+              {formatDuration(goalTime)} · {formatPace(goalTime / 60 / distance, unit)}
+            </span>
+          )}
         </label>
       </div>
       {error ? <p className="text-xs text-red-600">{error}</p> : null}
@@ -154,7 +183,7 @@ export default function GoalForm() {
         </button>
         <button
           type="button"
-          onClick={() => setOpen(false)}
+          onClick={close}
           className="text-sm text-zinc-500 hover:text-zinc-900 transition-colors"
         >
           Cancel
