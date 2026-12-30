@@ -11,6 +11,7 @@ import HrChart from './HrChart'
 import PaceChart from './PaceChart'
 import ElevationChart from './ElevationChart'
 import CadenceChart from './CadenceChart'
+import SplitEfficiencyChart from './SplitEfficiencyChart'
 import SplitsTable from './SplitsTable'
 import ZoneBar from './ZoneBar'
 
@@ -96,6 +97,13 @@ export default function RunDeepDive({
           </div>
           <CadenceChart streams={streams} unit={unit} />
           {zones ? <ZoneBar zones={zones} hrZones={hrZones} /> : null}
+          {streams.heartrate ? (
+            <SplitEfficiencyChart
+              splits={unit === 'mi' ? splitsMi : splitsKm}
+              unit={unit}
+              hrCap={hrZones.easyMax}
+            />
+          ) : null}
           <SplitsTable splits={unit === 'mi' ? splitsMi : splitsKm} unit={unit} />
         </>
       ) : (

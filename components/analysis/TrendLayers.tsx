@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { MIN_RUNS_FOR_SLOPE, MIN_SPAN_WEEKS, spanDays, type TrendStatus } from '@/lib/trend'
 
 /** Which overlays a trend chart draws on top of its dots. */
 export interface TrendLayers {
@@ -52,6 +53,41 @@ function Swatch({ kind, color, strong }: { kind: keyof TrendLayers; color: strin
       className="inline-block w-4"
       style={{ borderTop: `2px ${kind === 'rolling' ? 'dashed' : 'solid'} ${strong}` }}
     />
+  )
+}
+
+/** One-line reading of a trend; the rate (children) is only quoted when the trend is clear. */
+export function TrendSummary({
+  status,
+  ts,
+  children,
+}: {
+  status: TrendStatus
+  /** Run timestamps (ms). */
+  ts: number[]
+  children: React.ReactNode
+}) {
+  if (status === 'clear') {
+    return (
+      <>
+        Trend: {children} · {ts.length} runs
+      </>
+    )
+  }
+  const days = Math.round(spanDays(ts))
+  const data = `${ts.length} runs over ${days} ${days === 1 ? 'day' : 'days'}`
+  if (status === 'unclear') {
+    return (
+      <>
+        <span className="font-medium">No clear trend</span> · {data}
+      </>
+    )
+  }
+  return (
+    <>
+      Not enough data for a trend: {data}. Needs at least {MIN_RUNS_FOR_SLOPE} runs over{' '}
+      {MIN_SPAN_WEEKS} weeks.
+    </>
   )
 }
 

@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import {
   CartesianGrid,
   Line,
@@ -11,9 +12,10 @@ import {
 } from 'recharts'
 import { format } from 'date-fns'
 import { efficiencyFactor, type AnalysisActivity } from '@/lib/analysis'
-import { MIN_RUNS_FOR_SLOPE, rollingMedian, theilSen } from '@/lib/trend'
+import { rollingMedian, theilSen, trendStatus } from '@/lib/trend'
 import ChartCard, { ChartEmpty } from './ChartCard'
-import { TrendToggles, useTrendLayers } from './TrendLayers'
+import HrCapToggle from './HrCapToggle'
+import { TrendSummary, TrendToggles, useTrendLayers } from './TrendLayers'
 
 const COLOR = '#3b82f6'
 const STRONG = '#1e40af'
@@ -27,8 +29,17 @@ interface Point {
   rolling?: number
 }
 
-export default function EfficiencyTrend({ activities }: { activities: AnalysisActivity[] }) {
+export default function EfficiencyTrend({
+  activities,
+  hrCap,
+}: {
+  activities: AnalysisActivity[]
+  /** Top of today's easy zone, bpm. */
+  hrCap: number
+}) {
+  const [capped, setCapped] = useState(false)
   const points: Point[] = activities
+    .filter(a => !capped || (a.avgHeartRate !== null && a.avgHeartRate <= hrCap))
     .map(a => {
       const ef = efficiencyFactor(a)
       return ef
@@ -39,24 +50,23 @@ export default function EfficiencyTrend({ activities }: { activities: AnalysisAc
     .sort((a, b) => a.ts - b.ts)
 
   const { layers, toggle } = useTrendLayers('aerobic-efficiency')
-  const fit = theilSen(points.map(p => p.ts), points.map(p => p.ef))
+  const ts = points.map(p => p.ts)
+  const fit = theilSen(ts, points.map(p => p.ef))
+  const status = trendStatus(ts, fit)
   const rolling = rollingMedian(points.map(p => p.ef))
   const data: Point[] = points.map((p, i) => ({ ...p, trend: fit?.at(p.ts), rolling: rolling[i] }))
 
   const perMonth = fit ? fit.slopePerDay * 30 : 0
   const pctPerMonth = fit && points.length ? (perMonth / fit.at(points[0].ts)) * 100 : 0
-  const summary =
-    fit && points.length >= MIN_RUNS_FOR_SLOPE ? (
-      <>
-        Trend:{' '}
-        <span className={perMonth > 0 ? 'text-emerald-600 font-medium' : perMonth < 0 ? 'text-rose-600 font-medium' : 'font-medium'}>
-          {perMonth >= 0 ? '+' : '−'}
-          {Math.abs(perMonth).toFixed(3)} per month ({pctPerMonth >= 0 ? '+' : '−'}
-          {Math.abs(pctPerMonth).toFixed(1)}%)
-        </span>{' '}
-        · {points.length} runs
-      </>
-    ) : undefined
+  const summary = (
+    <TrendSummary status={status} ts={ts}>
+      <span className={perMonth > 0 ? 'text-emerald-600 font-medium' : perMonth < 0 ? 'text-rose-600 font-medium' : 'font-medium'}>
+        {perMonth >= 0 ? '+' : '−'}
+        {Math.abs(perMonth).toFixed(3)} per month ({pctPerMonth >= 0 ? '+' : '−'}
+        {Math.abs(pctPerMonth).toFixed(1)}%)
+      </span>
+    </TrendSummary>
+  )
   const fadeDots = layers.trend || layers.rolling
 
   return (
@@ -65,6 +75,9 @@ export default function EfficiencyTrend({ activities }: { activities: AnalysisAc
       help="aerobic-efficiency"
       subtitle="Meters per minute, per heartbeat (efficiency factor). A rising line means the same cardiovascular effort is producing faster running."
     >
+      <div className="-mt-2 mb-4">
+        <HrCapToggle noun="runs" cap={hrCap} checked={capped} onChange={setCapped} />
+      </div>
       {points.length < 3 ? (
         <ChartEmpty message="Need at least 3 runs with heart rate data in this date range to show a trend." />
       ) : (
@@ -125,12 +138,13 @@ export default function EfficiencyTrend({ activities }: { activities: AnalysisAc
                 activeDot={false}
               />
             )}
-            {layers.trend && fit && (
+            {layers.trend && status !== 'insufficient' && (
               <Line
                 type="linear"
                 dataKey="trend"
                 stroke={STRONG}
-                strokeWidth={2.5}
+                strokeWidth={status === 'clear' ? 2.5 : 1.5}
+                strokeOpacity={status === 'clear' ? 1 : 0.4}
                 dot={false}
                 activeDot={false}
               />
