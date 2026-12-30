@@ -31,7 +31,8 @@ export interface AnalysisActivity {
 }
 
 // Runs with bad data, left out of training load (Fitness & Fatigue, the
-// acute:chronic ratio and the 7-day plan). They still show everywhere else.
+// acute:chronic ratio and the 7-day plan), race predictions and plans, and
+// personal records. They still show everywhere else.
 export const EXCLUDED_ACTIVITY_IDS = new Set([
   'cmr6tqaci001fcaud052u0ayv', // 2026-05-09: 17.7 km in 92 min at HR 152 — GPS glitch
 ])

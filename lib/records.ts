@@ -1,3 +1,4 @@
+import { withoutExcluded } from '@/lib/analysis'
 import { KM_PER_MILE } from '@/lib/units'
 
 export interface PrTarget {
@@ -72,11 +73,15 @@ export interface DistanceRecord {
   history: Effort[] // one entry per qualifying run, sorted by date ascending
 }
 
-/** Best effort per PR target across all runs, plus full per-run history. */
+/**
+ * Best effort per PR target across all runs, plus full per-run history.
+ * Runs with known-bad data (EXCLUDED_ACTIVITY_IDS) never count.
+ */
 export function bestEfforts(activities: EffortActivity[]): DistanceRecord[] {
+  const runs = withoutExcluded(activities)
   const records: DistanceRecord[] = []
   for (const target of PR_TARGETS) {
-    const history = activities
+    const history = runs
       .map(a => bestEffortForRun(a, target.km))
       .filter((e): e is Effort => e !== null)
       .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
